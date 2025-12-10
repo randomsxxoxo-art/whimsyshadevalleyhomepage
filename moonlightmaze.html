@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Moonlight Maze</title>
+<style>
+    body {
+        background: linear-gradient(#0b0f1c, #1a2340);
+        color: white;
+        font-family: "Comic Sans MS", Arial;
+        text-align: center;
+    }
+
+    #maze {
+        width: 520px;
+        height: 520px;
+        margin: auto;
+        background: #262f53;
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        grid-template-rows: repeat(10, 1fr);
+        gap: 5px;
+        padding: 10px;
+        border-radius: 20px;
+        box-shadow: 0 0 28px #8ba7ff50;
+    }
+
+    .cell { background: #35406a; border-radius: 6px; }
+    .wall { background: #4e5784; }
+
+    #player { background: #ffd6ff; box-shadow: 0 0 12px #ffb8ff; }
+    #goal   { background: #ffe27b; box-shadow: 0 0 12px #fff1a6; }
+
+</style>
+</head>
+<body>
+
+<h1>🌙 Moonlight Maze</h1>
+<div id="timer">Time left: <span id="time">25</span>s</div>
+<div id="maze"></div>
+
+<script>
+
+/* --------------------------------------------------
+   GUARANTEED SOLVABLE MAZE GENERATOR
+-------------------------------------------------- */
+
+function generateMaze(size = 10) {
+    let maze = Array(size).fill().map(() => Array(size).fill("#"));
+
+    // 1. carve a GUARANTEED PATH from (1,1) to (size-2,size-2)
+    function carveDirectPath() {
+        let x = 1, y = 1;
+        maze[y][x] = ".";
+
+        while (x < size - 2 || y < size - 2) {
+            if (Math.random() < 0.5) {
+                // move right if possible
+                if (x < size - 2) x++;
+            } else {
+                // move down if possible
+                if (y < size - 2) y++;
+            }
+            maze[y][x] = ".";
+        }
+    }
+
+    carveDirectPath();
+
+    // 2. Randomly carve extra branches
+    function carveBranches(x, y) {
+        const dirs = [
+            [0, -1], [0, 1],
+            [-1, 0], [1, 0]
+        ].sort(() => Math.random() - 0.5);
+
+        for (let [dx, dy] of dirs) {
+            const nx = x + dx * 2;
+            const ny = y + dy * 2;
+
+            if (ny > 0 && ny < size - 1 && nx > 0 && nx < size - 1 && maze[ny][nx] === "#") {
+                maze[y + dy][x + dx] = ".";
+                maze[ny][nx] = ".";
+                carveBranches(nx, ny);
+            }
+        }
+    }
+
+    carveBranches(1, 1);
+
+    // Place the goal
+    maze[size - 2][size - 2] = "G";
+
+    return maze.map(row => row.join(""));
+}
+
+/* --------------------------------------------------
+   GAME LOGIC
+-------------------------------------------------- */
+
+let mazeLayout = generateMaze();
+const maze = document.getElementById("maze");
+let playerX = 1, playerY = 1;
+
+function buildMaze() {
+    maze.innerHTML = "";
+    for (let y = 0; y < 10; y++) {
+        for (let x = 0; x < 10; x++) {
+            const cell = document.createElement("div");
+            cell.classList.add("cell");
+
+            const tile = mazeLayout[y][x];
+            if (tile === "#") cell.classList.add("wall");
+            if (x === playerX && y === playerY) cell.id = "player";
+            if (tile === "G") cell.id = "goal";
+
+            maze.appendChild(cell);
+        }
+    }
+}
+
+function resetGame() {
+    mazeLayout = generateMaze();
+    playerX = 1;
+    playerY = 1;
+    timeLeft = 25;
+    timerDisplay.textContent = timeLeft;
+    buildMaze();
+}
+
+function move(dx, dy) {
+    const nx = playerX + dx;
+    const ny = playerY + dy;
+
+    if (mazeLayout[ny][nx] === "#") return;
+
+    playerX = nx;
+    playerY = ny;
+
+    if (mazeLayout[ny][nx] === "G") {
+        alert("✨ You escaped the Moonlight Maze!");
+        resetGame();
+    }
+
+    buildMaze();
+}
+
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowUp") move(0, -1);
+    if (e.key === "ArrowDown") move(0, 1);
+    if (e.key === "ArrowLeft") move(-1, 0);
+    if (e.key === "ArrowRight") move(1, 0);
+});
+
+/* --------------------------------------------------
+   TIMER
+-------------------------------------------------- */
+let timeLeft = 25;
+const timerDisplay = document.getElementById("time");
+
+setInterval(() => {
+    timeLeft--;
+    timerDisplay.textContent = timeLeft;
+
+    if (timeLeft <= 0) {
+        alert("⏳ Time's up! The moon swallowed the maze…");
+        resetGame();
+    }
+}, 1000);
+
+buildMaze();
+
+</script>
+</body>
+</html>
